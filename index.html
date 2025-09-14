@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Snake Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { margin: 0; font-family: sans-serif; }
+    canvas { background-color: #f0f4f8; display: block; margin: 20px auto; border-radius: 12px; }
+    #gameContainer { display: none; flex-direction: column; align-items: center; }
+    #restartBtn { display: none; }
+    #overlay {
+      display: none;
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.5);
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 2rem;
+      font-weight: bold;
+      z-index: 10;
+      flex-direction: column;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 flex flex-col items-center justify-center min-h-screen relative">
+
+  <!-- Start Screen -->
+  <div id="startScreen" class="flex flex-col items-center">
+    <h1 class="text-5xl font-bold mb-6 text-gray-800">Snake Game</h1>
+    <button id="startBtn" class="px-6 py-3 bg-green-500 hover:bg-green-600 rounded-lg text-xl font-semibold">Start Game</button>
+  </div>
+
+  <!-- Game Screen -->
+  <div id="gameContainer" class="flex flex-col items-center relative">
+    <h2 id="scoreDisplay" class="text-2xl font-bold mb-2 text-gray-800">Score: 0</h2>
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+    <p class="mt-2 text-gray-700">Use Arrow Keys to move</p>
+    <h3 id="highScoreDisplay" class="mt-2 text-lg text-gray-600">High Score: 0</h3>
+    <button id="restartBtn" class="mt-4 px-5 py-2 bg-red-500 hover:bg-red-600 rounded-lg text-white font-semibold">Restart Game</button>
+  </div>
+
+  <!-- Overlay -->
+  <div id="overlay" class="flex">
+    <p id="overlayMessage"></p>
+    <button id="overlayRestart" class="mt-4 px-6 py-2 bg-blue-500 hover:bg-blue-600 rounded-lg text-white font-semibold">Play Again</button>
+  </div>
+
+  <script>
+    const startScreen = document.getElementById('startScreen');
+    const startBtn = document.getElementById('startBtn');
+    const gameContainer = document.getElementById('gameContainer');
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const highScoreDisplay = document.getElementById('highScoreDisplay');
+    const restartBtn = document.getElementById('restartBtn');
+    const overlay = document.getElementById('overlay');
+    const overlayMessage = document.getElementById('overlayMessage');
+    const overlayRestart = document.getElementById('overlayRestart');
+
+    const gridSize = 20;
+    const tileCount = canvas.width / gridSize;
+
+    let snake = [];
+    let velocity = {x: 0, y: 0};
+    let food = {};
+    let score = 0;
+    let highScore = localStorage.getItem('snakeHighScore') || 0;
+    let speed = 150; // initial speed in ms
+    let gameInterval;
+
+    highScoreDisplay.textContent = "High Score: " + highScore;
+
+    function initGame() {
+      snake = [{x: 10, y: 10}];
+      velocity = {x: 1, y: 0};
+      score = 0;
+      speed = 150;
+      placeFood();
+      scoreDisplay.textContent = "Score: " + score;
+      restartBtn.style.display = 'none';
+      overlay.style.display = 'none';
+      clearInterval(gameInterval);
+      gameInterval = setInterval(gameLoop, speed);
+    }
+
+    function placeFood() {
+      food = {
+        x: Math.floor(Math.random() * tileCount),
+        y: Math.floor(Math.random() * tileCount)
+      };
+      while(snake.some(segment => segment.x === food.x && segment.y === food.y)) {
+        food = {x: Math.floor(Math.random() * tileCount), y: Math.floor(Math.random() * tileCount)};
+      }
+    }
+
+    function gameLoop() {
+      update();
+      draw();
+    }
+
+    function update() {
+      const head = {x: snake[0].x + velocity.x, y: snake[0].y + velocity.y};
+      snake.unshift(head);
+
+      // Eat food
+      if(head.x === food.x && head.y === food.y) {
+        score++;
+        scoreDisplay.textContent = "Score: " + score;
+        placeFood();
+        speed = Math.max(80, speed - 2);
+        clearInterval(gameInterval);
+        gameInterval = setInterval(gameLoop, speed);
+      } else {
+        snake.pop();
+      }
+
+      // Collision with walls
+      if(head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount) {
+        endGame();
+      }
+
+      // Collision with self
+      for(let i=1; i<snake.length; i++){
+        if(head.x === snake[i].x && head.y === snake[i].y){
+          endGame();
+        }
+      }
+    }
+
+    function draw() {
+      // Clear canvas
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+
+      // Draw snake (grey head + green body)
+      snake.forEach((segment, i) => {
+        if (i === 0) {
+          ctx.fillStyle = '#4b5563'; // grey head
+        } else {
+          ctx.fillStyle = '#22c55e'; // green body
+        }
+        ctx.fillRect(segment.x*gridSize, segment.y*gridSize, gridSize-2, gridSize-2);
+      });
+
+      // Draw food (circle)
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(
+        food.x * gridSize + gridSize / 2,
+        food.y * gridSize + gridSize / 2,
+        gridSize / 2 - 3,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+
+      // Draw borders
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function endGame() {
+      clearInterval(gameInterval);
+      overlayMessage.textContent = "Game Over! Your score: " + score;
+      overlay.style.display = 'flex';
+
+      if(score > highScore){
+        highScore = score;
+        localStorage.setItem('snakeHighScore', highScore);
+        highScoreDisplay.textContent = "High Score: " + highScore;
+      }
+
+      restartBtn.style.display = 'block';
+    }
+
+    window.addEventListener('keydown', e => {
+      switch(e.key){
+        case 'ArrowUp': if(velocity.y===0){velocity={x:0,y:-1}} break;
+        case 'ArrowDown': if(velocity.y===0){velocity={x:0,y:1}} break;
+        case 'ArrowLeft': if(velocity.x===0){velocity={x:-1,y:0}} break;
+        case 'ArrowRight': if(velocity.x===0){velocity={x:1,y:0}} break;
+      }
+    });
+
+    startBtn.addEventListener('click', () => {
+      startScreen.style.display = 'none';
+      gameContainer.style.display = 'flex';
+      initGame();
+    });
+
+    restartBtn.addEventListener('click', () => {
+      initGame();
+    });
+
+    overlayRestart.addEventListener('click', () => {
+      initGame();
+    });
+  </script>
+</body>
+</html>
